@@ -3,17 +3,16 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
+from starlette import status
 from starlette.requests import Request
 from starlette.templating import Jinja2Templates
+
+from db import users
+from schemas import UserCreate, User
 
 app = FastAPI()
 templates = Jinja2Templates(directory="templates")
 # Список користувачів
-users: List[dict] = [
-    {"id": 1, "name": "Олена Іваненко", "email": "olena@example.com", "city": "Київ"},
-    {"id": 2, "name": "Андрій Петренко", "email": "andriy@example.com", "city": "Львів"},
-    {"id": 3, "name": "Марія Коваленко", "email": "maria@example.com", "city": "Одеса"},
-]
 
 @app.get("/")
 def read_root(request: Request):
@@ -21,17 +20,9 @@ def read_root(request: Request):
     data = {"message": "Hello, World!"}
     # Відображення сторінки з використанням Jinja2
     return templates.TemplateResponse("index.html", {"request": request, "data": data, "users": users})
-# Лічильник для генерації унікальних ID
-next_id = 4
-# Модель для створення користувача
-class UserCreate(BaseModel):
-    name: str = Field(..., min_length=2, max_length=50, description="Ім'я користувача")
-    email: str
-    city: str = Field(..., min_length=2, description="Місто користувача")
 
-# Модель для відповіді з ID
-class User(UserCreate):
-    id: int
+next_id = 4
+
 
 # Створення нового користувача
 @app.post("/users/", response_model=User)
@@ -51,13 +42,7 @@ async def create_user(user: UserCreate):
 
 # Отримання всіх користувачів або фільтр за містом
 @app.get("/users/", response_model=List[User])
-async def get_users(city: Optional[str] = Query(None, description="Фільтр за містом")):
-    if city:
-        filtered = [u for u in users if u["city"].lower() == city.lower()]
-        if not filtered:
-            raise HTTPException(status_code=404, detail="Користувачі не знайдені")
-        return filtered
-
+async def get_users(city: Optional[str] = Query(None, description="Фільтр за містом"),):
     return users
 
 # Оновлення користувача за ID
